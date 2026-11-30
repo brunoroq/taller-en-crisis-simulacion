@@ -6,18 +6,18 @@ from unittest.mock import Mock
 
 from ciw.data_record import DataRecord
 
-from src.config import BASE, IMPROVEMENTS, Workshop
-from src.experiments import confidence_summary, nominal_capacity, replica_seeds
-from src.metrics import group_vehicles, overlap, summarize_day
+from src.config import APPOINTMENTS, BASE, IMPROVEMENTS, Workshop
+from src.experiments import confidence_summary, nominal_capacity, operational_compliance, replica_seeds
+from src.metrics import group_vehicles, overlap, station_metrics, summarize_day
 from src.model import Day, generate_arrivals, simulate_day
 
 
-def visit(node, arrival, start, end, destination):
+def visit(node, arrival, start, end, destination, server=1):
     return DataRecord(
         id_number=1, customer_class="neumaticos", original_customer_class="neumaticos", node=node,
         arrival_date=arrival, waiting_time=start - arrival, service_start_date=start, service_time=end - start,
         service_end_date=end, time_blocked=0, exit_date=end, destination=destination,
-        queue_size_at_arrival=0, queue_size_at_departure=0, server_id=1, record_type="service",
+        queue_size_at_arrival=0, queue_size_at_departure=0, server_id=server, record_type="service",
     )
 
 
@@ -51,6 +51,43 @@ class ArrivalTests(unittest.TestCase):
         regular_day, uniform_day = (simulate_day(workshop, 2026) for workshop in (base, uniform))
         self.assertEqual([kind for _, kind in regular_day.arrivals], [kind for _, kind in uniform_day.arrivals])
         self.assertNotEqual(regular_day.arrivals, uniform_day.arrivals)
+
+    def test_appointments_keep_demand_and_transform_each_class_window(self):
+        base = Workshop()
+        appointments = APPOINTMENTS.configure(base)
+        self.assertEqual(appointments.expected_demand, 16)
+        self.assertEqual(appointments.servers, base.servers)
+        self.assertEqual(appointments.rework_probability, base.rework_probability)
+        windows = dict(zip((kind.name for kind in base.classes), (480, 390, 300), strict=True))
+        for want, kind in zip((5.6, 4.8, 5.6), appointments.classes, strict=True):
+            self.assertAlmostEqual(appointments.expected_demand * kind.share, want)
+        for seed in range(25):
+            original = generate_arrivals(base, Random(seed), Random(7 + seed))
+            booked = generate_arrivals(appointments, Random(seed), Random(7 + seed))
+            self.assertEqual(Counter(k for _, k in original), Counter(k for _, k in booked))
+            self.assertEqual(sorted(booked), list(booked))
+            for kind, window in windows.items():
+                old = [time for time, category in original if category == kind]
+                new = [time for time, category in booked if category == kind]
+                for regular, shifted in zip(old, new, strict=True):
+                    intensity = min(regular, 120) * 3 / 60 + max(0, min(regular, 360) - 120) * 1.5 / 60
+                    intensity += max(0, regular - 360) * 2 / 60
+                    self.assertTrue(0 <= shifted < window)
+                    self.assertAlmostEqual(shifted, intensity * window / 16)
+
+    def test_appointment_classes_reach_matching_ciw_triangulares(self):
+        workshop = APPOINTMENTS.configure(Workshop())
+        day = simulate_day(workshop, 2026)
+        first = sorted((v.arrival_date, v.customer_class) for v in day.visits if v.node == 1)
+        self.assertEqual(Counter(kind for _, kind in first), Counter(kind for _, kind in day.arrivals))
+        bounds = {kind.name: (kind.repair[0], kind.repair[2]) for kind in workshop.classes}
+        for (_, scheduled_kind), (_, actual_kind) in zip(day.arrivals, first, strict=True):
+            self.assertEqual(scheduled_kind, actual_kind)
+        for visit_ in day.visits:
+            self.assertEqual(visit_.original_customer_class, visit_.customer_class)
+            if visit_.node == 3:
+                lower, upper = bounds[visit_.customer_class]
+                self.assertTrue(lower <= visit_.service_time <= upper)
 
 
 class CiwTests(unittest.TestCase):
@@ -147,10 +184,53 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(stations["diagnostico"]["pendientes_cierre"], 1)
         self.assertEqual(stations["reparacion"]["utilizacion_vaciado"], 15 / (3 * 40))
         self.assertEqual(stations["reparacion"]["mu_visita_cohorte_por_servidor_h"], 4)
-        self.assertEqual(daily["ingresos_clp"], 50_000)
-        self.assertEqual(daily["costos_variables_clp"], 18_000)
+        self.assertEqual(daily["ingresos_clp"], 35_000)
+        self.assertEqual(daily["costos_variables_clp"], 12_000)
         self.assertEqual(daily["costos_personal_clp"], 255_000)
-        self.assertAlmostEqual(daily["costos_extra_clp"], (10 * 8_000 + 15 * 9_000 + 8 * 7_000) / 60)
+        self.assertEqual(daily["costos_operacionales_clp"], 100_000)
+        self.assertAlmostEqual(daily["costos_extra_clp"], (10 * 8_062.5 + 15 * 9_000 + 8 * 7_125) / 60)
+        self.assertAlmostEqual(daily["costos_extra_presencia_clp"], (10 * 8_062.5 + 30 * 9_000 + 40 * 7_125) / 60)
+
+    def test_overtime_presence_is_by_worker_last_task_and_crosses_gaps(self):
+        visits = [
+            visit(3, 465, 470, 490, 4, server=1),
+            visit(3, 505, 510, 530, 4, server=1),
+            visit(3, 499, 501, 520, 4, server=2),
+            visit(3, 458, 461, 480, 4, server=3),
+        ]
+        result = station_metrics(visits, 3, 480, 530)
+        self.assertEqual(result["minutos_persona_vaciado"], 49)
+        self.assertEqual(result["minutos_persona_presencia_vaciado"], 90)
+
+    def test_rework_materials_and_appointment_overhead_are_charged_once(self):
+        workshop = APPOINTMENTS.configure(Workshop())
+        visits = (
+            visit(1, 1, 1, 6, 2), visit(2, 6, 6, 21, 3),
+            visit(3, 21, 21, 51, 4), visit(4, 51, 51, 61, 3),
+            visit(3, 61, 61, 91, 4), visit(4, 91, 91, 101, -1),
+        )
+        result, _ = summarize_day(Day(((1, "neumaticos"),), visits, 101), workshop, APPOINTMENTS)
+        self.assertEqual(result["ingresos_clp"], 35_000)
+        self.assertEqual(result["costos_materiales_iniciales_clp"], 12_000)
+        self.assertEqual(result["costos_retrabajos_clp"], 4_200)
+        self.assertEqual(result["costos_variables_clp"], 16_200)
+        self.assertEqual(result["costos_mejoras_clp"], 3_000)
+        self.assertEqual(result["margen_operacional_clp"], -339_200)
+        self.assertEqual(result["margen_operacional_presencia_clp"], -339_200)
+        self.assertEqual(result["margen_negativo_activo"], 1)
+
+    def test_joint_compliance_counts_the_same_day_and_excludes_undefined_fraction(self):
+        days = [
+            {"escenario": "E0", "factor": 1, "extra_min": extra, "fraccion_pendiente_cierre": pending}
+            for extra, pending in ((120, 0.25), (121, 0.25), (120, 0.26), (0, None))
+        ]
+        result, = operational_compliance(days)
+        self.assertEqual(result["replicas"], 4)
+        self.assertEqual(result["n"], 3)
+        self.assertEqual(result["cumplen_tiempo"], 2)
+        self.assertEqual(result["cumplen_pendientes"], 2)
+        self.assertEqual(result["cumplen_ambas"], 1)
+        self.assertAlmostEqual(result["fraccion_cumple_ambas"], 1 / 3)
 
     def test_little_as_a_full_observation_sample_path_identity(self):
         workshop = Workshop()

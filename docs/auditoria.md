@@ -1,5 +1,7 @@
 # Auditoría académica y técnica · Taller en Crisis
 
+> **Versión histórica de las fases 1–3.** Las cifras, tablas y referencias a CSV y figuras corresponden a la revisión Git `082fdf1767e1e9121b7543dfb41622a5b09bc366`. Para la exposición y los valores vigentes, consulta el [cierre definitivo](cierre_final.md).
+
 La reconstrucción independiente de E0 coincide con las exportaciones en las 100 réplicas. Los 110,03 minutos extra son tiempo de reloj hasta la última entrega. La utilización de reparación del 60,82 % promedia la ocupación de tres mecánicos durante las ocho horas regulares. Los registros muestran que las llegadas tardías y el servicio que resta en esos vehículos explican gran parte del vaciado. También se observaron colas y retrabajos.
 
 ## 1. Alcance y método

@@ -20,8 +20,8 @@ def main() -> None:
     from src.plots import generate_figures
 
     base = replace(Workshop(), economics=None) if args.sin_economia else Workshop()
-    days, stations = run_experiments(base, args.replicas, args.semilla, args.salida / "results")
-    generate_figures(days, stations, args.salida / "figures")
+    days, stations, compliance = run_experiments(base, args.replicas, args.semilla, args.salida / "results")
+    generate_figures(days, stations, compliance, args.salida / "figures")
     print(f"Simulación completada con {args.replicas} réplicas por escenario en {args.salida.resolve()}")
 
 

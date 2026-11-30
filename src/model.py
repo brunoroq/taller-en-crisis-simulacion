@@ -32,6 +32,8 @@ def generate_arrivals(workshop: Workshop, clock: Random, marks: Random) -> tuple
     """Invierte la intensidad acumulada de un Poisson homogéneo de tasa uno."""
     names = [kind.name for kind in workshop.classes]
     shares = [kind.share for kind in workshop.classes]
+    windows = dict(zip(names, workshop.appointment_windows, strict=True)) if workshop.appointment_windows else {}
+    total_intensity = workshop.expected_demand
     point = clock.expovariate(1)
     elapsed = 0.0
     intensity = 0.0
@@ -40,12 +42,14 @@ def generate_arrivals(workshop: Workshop, clock: Random, marks: Random) -> tuple
         rate = band.arrivals_per_hour / 60
         limit = intensity + rate * band.duration_min
         while point < limit:
-            minute = elapsed + (point - intensity) / rate
-            arrivals.append((minute, marks.choices(names, weights=shares)[0]))
+            kind = marks.choices(names, weights=shares)[0]
+            # El mismo punto y marca de E0 se escalan a la ventana de la clase.
+            minute = point / total_intensity * windows[kind] if windows else elapsed + (point - intensity) / rate
+            arrivals.append((minute, kind))
             point += clock.expovariate(1)
         intensity = limit
         elapsed += band.duration_min
-    return tuple(arrivals)
+    return tuple(sorted(arrivals)) if windows else tuple(arrivals)
 
 
 def simulate_day(workshop: Workshop, seed: int) -> Day:

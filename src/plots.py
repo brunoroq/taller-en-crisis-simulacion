@@ -8,13 +8,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.ticker import FuncFormatter, PercentFormatter
 
-from .config import BASE, COMBINED, IMPROVEMENTS, LOAD_FACTORS, STATION_LABELS, STATIONS
+from .config import (
+    BASE, COMPLIANCE_TARGET, EXTRA_LIMIT_MIN, IMPROVEMENT_SCENARIOS, LOAD_FACTORS,
+    PENDING_LIMIT, STATION_LABELS, STATIONS,
+)
 
 
 BLUE = "#155e75"
 ORANGE = "#af551a"
 GRAY = "#566373"
-PALETTE = (GRAY, BLUE, "#267b62", ORANGE, "#534f91")
+PALETTE = (GRAY, BLUE, "#267b62", ORANGE, "#534f91", "#9a3f60")
 
 
 def decimal_es(value: float, places: int) -> str:
@@ -50,12 +53,12 @@ def load_axis(axis, ylabel: str) -> None:
     axis.set_ylabel(ylabel)
 
 
-def generate_figures(days: list[dict], stations: list[dict], output: Path) -> None:
+def generate_figures(days: list[dict], stations: list[dict], compliance: list[dict], output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     economic_file = output / "07_comparacion_economica.png"
     daily = {(r["escenario"], r["factor"], r["indicador"]): r for r in days}
     by_station = {(r["escenario"], r["factor"], r["estacion"], r["indicador"]): r for r in stations}
-    improvements = (BASE, *IMPROVEMENTS, COMBINED)
+    improvements = (BASE, *IMPROVEMENT_SCENARIOS)
     codes = [scenario.code for scenario in improvements]
     improvements_legend = "  ·  ".join(f"{s.code} {s.label.lower()}" for s in improvements)
 
@@ -128,14 +131,49 @@ def generate_figures(days: list[dict], stations: list[dict], output: Path) -> No
         if ("E0", 1, "margen_operacional_clp") in daily:
             figure, axes = plt.subplots(1, 2, figsize=(11.5, 4.8))
             figure.suptitle("Comparación económica ilustrativa · Medias diarias e IC 95 %")
+            positions = np.arange(len(codes))
             for axis, metric, title in (
-                (axes[0], "margen_operacional_clp", "Margen operacional"),
-                (axes[1], "costos_extra_clp", "Costo de horas extraordinarias activas"),
+                (axes[0], "margen_operacional", "Margen operacional estimado"),
+                (axes[1], "costos_extra", "Costo posterior al cierre"),
             ):
-                bars(axis, codes, [daily[code, 1, metric] for code in codes], PALETTE, "Miles de CLP por día", scale=1000)
+                for offset, suffix, label, color in (
+                    (-0.19, "", "Servicio activo", BLUE),
+                    (0.19, "_presencia", "Permanencia remunerada", ORANGE),
+                ):
+                    rows = [daily[code, 1, f"{metric}{suffix}_clp"] for code in codes]
+                    averages, errors = values(rows, 1000)
+                    axis.bar(positions + offset, averages, width=0.34, yerr=errors, capsize=2,
+                             color=color, label=label, zorder=3)
+                axis.set_xticks(positions, codes)
+                axis.set_ylabel("Miles de CLP por día")
+                axis.axhline(0, color=GRAY, linewidth=0.8)
                 axis.set_title(title, loc="left")
                 axis.yaxis.set_major_formatter(FuncFormatter(lambda number, _: decimal_es(number, 0)))
+            axes[1].set_ylim(top=axes[1].get_ylim()[1] * 1.20)
+            axes[1].legend(frameon=False, loc="upper right")
             figure.supxlabel(improvements_legend + "\nPrecios y costos supuestos, pendientes de validación", fontsize=9)
             save(figure, economic_file)
         else:
             economic_file.unlink(missing_ok=True)
+
+        figure, axis = plt.subplots(figsize=(11.5, 4.8))
+        axis.set_title("Jornadas que cumplen ambas metas operacionales\nProporciones observadas e IC 95 % de Wilson", loc="left")
+        positions = np.arange(len(compliance))
+        labels = [
+            f"E1\n{decimal_es(row['factor'], 2)}×" if row["escenario"] == "E1" else row["escenario"]
+            for row in compliance
+        ]
+        fractions = np.asarray([row["fraccion_cumple_ambas"] for row in compliance], dtype=float)
+        bounds = np.asarray([[row[key] for row in compliance] for key in ("ic95_inf", "ic95_sup")], dtype=float)
+        errors = np.maximum(0, np.stack((fractions - bounds[0], bounds[1] - fractions)))
+        colors = [ORANGE if row["escenario"] == "E6" else GRAY if row["escenario"] == "E1" else BLUE for row in compliance]
+        axis.bar(positions, fractions, color=colors, yerr=errors, capsize=3, zorder=3)
+        axis.axhline(COMPLIANCE_TARGET, color="#843650", linestyle="--",
+                     label=f"Meta aspiracional ({COMPLIANCE_TARGET * 100:.0f} %)")
+        axis.set_xticks(positions, labels)
+        axis.set_ylim(0, 1.04)
+        axis.yaxis.set_major_formatter(PercentFormatter(xmax=1, decimals=0))
+        axis.set_ylabel("Jornadas evaluables")
+        axis.set_xlabel(f"Hasta {EXTRA_LIMIT_MIN} min de vaciado y hasta {PENDING_LIMIT:.0%} de vehículos pendientes")
+        axis.legend(frameon=False, loc="upper right")
+        save(figure, output / "08_cumplimiento_metas.png")

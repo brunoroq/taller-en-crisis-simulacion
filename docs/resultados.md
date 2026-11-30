@@ -1,5 +1,7 @@
 # Resultados de Taller en Crisis
 
+> **Versión histórica de las fases 1–3.** Las cifras, tablas y referencias a CSV y figuras corresponden a la revisión Git `082fdf1767e1e9121b7543dfb41622a5b09bc366`. Para la exposición y los valores vigentes, consulta el [cierre definitivo](cierre_final.md).
+
 La corrida definitiva contiene 100 réplicas por configuración. Son 1.200 jornadas simuladas en E0, los siete puntos de E1 y E2–E5. La semilla maestra fue `80912026`. Los valores de las tablas están redondeados. Las salidas reproducibles, con desviaciones e intervalos, se encuentran en [`results/`](../results/).
 
 ## Escenario base E0

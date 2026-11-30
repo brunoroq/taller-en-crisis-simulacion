@@ -1,5 +1,7 @@
 # Inventario y validación de parámetros · Taller en Crisis
 
+> **Versión histórica de las fases 1–3.** Las cifras, tablas y referencias a CSV y figuras corresponden a la revisión Git `082fdf1767e1e9121b7543dfb41622a5b09bc366`. Para la exposición y los valores vigentes, consulta el [cierre definitivo](cierre_final.md).
+
 Inventario de la corrida definitiva, cotejado con `Workshop`, los escenarios de `src/config.py` y `results/configuracion_ejecutada.json`. Los valores operacionales y económicos sin respaldo de mediciones se tratan como **supuestos del modelo**. «Encargo inicial» identifica la procedencia de los valores propuestos. «Configuración» y «código» identifican su implementación interna. Ninguna de esas referencias aporta por sí sola evidencia empírica. [Configuración](../src/config.py) · [Manifiesto de ejecución](../results/configuracion_ejecutada.json) · [Encargo inicial](../prompts/001_desarrollo_inicial.md) · [Justificación original](parametros.md)
 
 ## Demanda, clases y horario

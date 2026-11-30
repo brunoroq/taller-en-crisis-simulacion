@@ -54,6 +54,11 @@ def hourly(count: int, minutes: float) -> float | None:
 
 def station_metrics(visits: list[DataRecord], servers: int, close: float, end: float) -> dict:
     completed = [visit for visit in visits if visit.exit_date <= close]
+    last_service_by_server = {}
+    for visit in visits:
+        if visit.service_end_date > close:
+            previous = last_service_by_server.get(visit.server_id, close)
+            last_service_by_server[visit.server_id] = max(previous, visit.service_end_date)
     data = {
         "servidores": servers,
         "visitas_cohorte": len(visits),
@@ -66,6 +71,7 @@ def station_metrics(visits: list[DataRecord], servers: int, close: float, end: f
             len(completed), sum(v.service_time for v in completed)
         ),
         "pendientes_cierre": sum(v.arrival_date <= close < v.exit_date for v in visits),
+        "minutos_persona_presencia_vaciado": sum(end_service - close for end_service in last_service_by_server.values()),
     }
     windows = (
         ("jornada", 0, close, sum(0 <= v.arrival_date <= close for v in visits), len(completed)),
@@ -98,27 +104,40 @@ def economic_metrics(
 
     prices = {kind.name: kind for kind in workshop.classes}
     revenue = sum(prices[v.kind].price_clp for v in vehicles)
-    variable = sum(
-        prices[v.kind].variable_cost_clp * (1 + costs.rework_material_fraction * v.reworks)
-        for v in vehicles
-    )
+    materials = sum(prices[v.kind].variable_cost_clp for v in vehicles)
+    rework_cost = costs.rework_material_fraction * sum(prices[v.kind].variable_cost_clp * v.reworks for v in vehicles)
+    variable = materials + rework_cost
     staff = sum(count * wage for count, wage in zip(workshop.servers, costs.daily_wages_clp, strict=True))
     intervention = (
-        costs.better_qc_cost_clp * scenario.better_qc + costs.scheduling_cost_clp * scenario.uniform_arrivals
+        costs.better_qc_cost_clp * scenario.better_qc
+        + costs.scheduling_cost_clp * bool(scenario.uniform_arrivals or scenario.appointment_windows)
     )
-    overtime = sum(
-        station["minutos_persona_vaciado"] * rate / 60
-        for station, rate in zip(stations.values(), costs.overtime_rates_clp_h, strict=True)
-    )
-    return {
+    margin_before_overtime = revenue - variable - staff - costs.operating_cost_clp - intervention
+    data = {
         "ingresos_clp": revenue,
         "costos_variables_clp": variable,
+        "costos_materiales_iniciales_clp": materials,
+        "costos_retrabajos_clp": rework_cost,
         "costos_personal_clp": staff,
         "costos_operacionales_clp": costs.operating_cost_clp,
         "costos_mejoras_clp": intervention,
-        "costos_extra_clp": overtime,
-        "margen_operacional_clp": revenue - variable - staff - costs.operating_cost_clp - intervention - overtime,
+        # Subtotal informativo que ya está incluido en personal y mejoras.
+        "costos_implementacion_total_clp": intervention + costs.daily_wages_clp[2] * scenario.extra_mechanic,
     }
+    rates = costs.overtime_rates_clp_h(workshop.close_min)
+    for policy, minutes_key, suffix in (
+        ("activo", "minutos_persona_vaciado", ""),
+        ("presencia", "minutos_persona_presencia_vaciado", "_presencia"),
+    ):
+        overtime = sum(stations[name][minutes_key] * rate / 60 for name, rate in zip(STATIONS, rates, strict=True))
+        margin = margin_before_overtime - overtime
+        data.update({
+            f"costos_extra{suffix}_clp": overtime,
+            f"margen_operacional{suffix}_clp": margin,
+            f"fraccion_margen_{policy}": margin / revenue if revenue else None,
+            f"margen_negativo_{policy}": int(margin < 0),
+        })
+    return data
 
 
 def summarize_day(day: Day, workshop: Workshop, scenario: Scenario) -> tuple[dict, dict[str, dict]]:
@@ -150,6 +169,8 @@ def summarize_day(day: Day, workshop: Workshop, scenario: Scenario) -> tuple[dic
         "retrabajos_jornada": sum(v.exit_date <= close for v in reworks),
         "retrabajos_vaciado": sum(v.exit_date > close for v in reworks),
         "extra_min": end - close,
+        "minutos_persona_activos_vaciado": sum(s["minutos_persona_vaciado"] for s in stations.values()),
+        "minutos_persona_presencia_vaciado": sum(s["minutos_persona_presencia_vaciado"] for s in stations.values()),
         "lambda_jornada_h": hourly(received, close),
         "lambda_vaciado_h": hourly(0, end - close),
         "throughput_jornada_h": hourly(len(completed), close),

@@ -9,6 +9,23 @@
     "matplotlib": "3.10.3"
   },
   "economia": "supuestos ilustrativos pendientes de validación",
+  "tarifas_extra_clp_h": [
+    5625.0,
+    8062.5,
+    9000.0,
+    7125.0
+  ],
+  "gasto_operacional_diario_clp": 100000.0,
+  "metas": {
+    "extra_min_maximo": 120,
+    "fraccion_pendiente_maxima": 0.25,
+    "cumplimiento_conjunto_aspiracional": 0.9
+  },
+  "sensibilidad": {
+    "precios": 0.1,
+    "labor": 0.2,
+    "materiales": 0.2
+  },
   "configuracion_base": {
     "classes": [
       {
@@ -19,8 +36,8 @@
           30,
           45
         ],
-        "price_clp": 50000,
-        "variable_cost_clp": 18000
+        "price_clp": 35000,
+        "variable_cost_clp": 12000
       },
       {
         "name": "electrico",
@@ -30,8 +47,8 @@
           60,
           90
         ],
-        "price_clp": 100000,
-        "variable_cost_clp": 32000
+        "price_clp": 70000,
+        "variable_cost_clp": 28000
       },
       {
         "name": "mecanica_general",
@@ -41,8 +58,8 @@
           90,
           150
         ],
-        "price_clp": 170000,
-        "variable_cost_clp": 65000
+        "price_clp": 120000,
+        "variable_cost_clp": 55000
       }
     ],
     "arrival_bands": [
@@ -88,17 +105,17 @@
         48000,
         38000
       ],
-      "overtime_rates_clp_h": [
-        6000,
-        8000,
-        9000,
-        7000
-      ],
-      "operating_cost_clp": 70000,
+      "monthly_rent_clp": 1200000,
+      "monthly_utilities_clp": 250000,
+      "monthly_tools_and_depreciation_clp": 350000,
+      "monthly_admin_and_insurance_clp": 400000,
+      "working_days_month": 22,
+      "overtime_premium": 0.5,
       "rework_material_fraction": 0.35,
       "better_qc_cost_clp": 5000,
       "scheduling_cost_clp": 3000
-    }
+    },
+    "appointment_windows": null
   },
   "escenarios": [
     {
@@ -107,7 +124,8 @@
       "factor": 1.0,
       "extra_mechanic": false,
       "better_qc": false,
-      "uniform_arrivals": false
+      "uniform_arrivals": false,
+      "appointment_windows": null
     },
     {
       "code": "E1",
@@ -115,7 +133,8 @@
       "factor": 0.5,
       "extra_mechanic": false,
       "better_qc": false,
-      "uniform_arrivals": false
+      "uniform_arrivals": false,
+      "appointment_windows": null
     },
     {
       "code": "E1",
@@ -123,7 +142,8 @@
       "factor": 0.75,
       "extra_mechanic": false,
       "better_qc": false,
-      "uniform_arrivals": false
+      "uniform_arrivals": false,
+      "appointment_windows": null
     },
     {
       "code": "E1",
@@ -131,7 +151,8 @@
       "factor": 1.0,
       "extra_mechanic": false,
       "better_qc": false,
-      "uniform_arrivals": false
+      "uniform_arrivals": false,
+      "appointment_windows": null
     },
     {
       "code": "E1",
@@ -139,7 +160,8 @@
       "factor": 1.25,
       "extra_mechanic": false,
       "better_qc": false,
-      "uniform_arrivals": false
+      "uniform_arrivals": false,
+      "appointment_windows": null
     },
     {
       "code": "E1",
@@ -147,7 +169,8 @@
       "factor": 1.5,
       "extra_mechanic": false,
       "better_qc": false,
-      "uniform_arrivals": false
+      "uniform_arrivals": false,
+      "appointment_windows": null
     },
     {
       "code": "E1",
@@ -155,7 +178,8 @@
       "factor": 1.75,
       "extra_mechanic": false,
       "better_qc": false,
-      "uniform_arrivals": false
+      "uniform_arrivals": false,
+      "appointment_windows": null
     },
     {
       "code": "E1",
@@ -163,7 +187,8 @@
       "factor": 2.0,
       "extra_mechanic": false,
       "better_qc": false,
-      "uniform_arrivals": false
+      "uniform_arrivals": false,
+      "appointment_windows": null
     },
     {
       "code": "E2",
@@ -171,7 +196,8 @@
       "factor": 1.0,
       "extra_mechanic": true,
       "better_qc": false,
-      "uniform_arrivals": false
+      "uniform_arrivals": false,
+      "appointment_windows": null
     },
     {
       "code": "E3",
@@ -179,7 +205,8 @@
       "factor": 1.0,
       "extra_mechanic": false,
       "better_qc": true,
-      "uniform_arrivals": false
+      "uniform_arrivals": false,
+      "appointment_windows": null
     },
     {
       "code": "E4",
@@ -187,7 +214,8 @@
       "factor": 1.0,
       "extra_mechanic": false,
       "better_qc": false,
-      "uniform_arrivals": true
+      "uniform_arrivals": true,
+      "appointment_windows": null
     },
     {
       "code": "E5",
@@ -195,7 +223,21 @@
       "factor": 1.0,
       "extra_mechanic": true,
       "better_qc": true,
-      "uniform_arrivals": false
+      "uniform_arrivals": false,
+      "appointment_windows": null
+    },
+    {
+      "code": "E6",
+      "label": "Citas por clase",
+      "factor": 1.0,
+      "extra_mechanic": false,
+      "better_qc": false,
+      "uniform_arrivals": false,
+      "appointment_windows": [
+        480,
+        390,
+        300
+      ]
     }
   ]
 }

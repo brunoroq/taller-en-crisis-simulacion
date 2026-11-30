@@ -1,5 +1,7 @@
 # Taller en Crisis · Resumen académico
 
+> **Versión histórica de las fases 1–3.** Las cifras, tablas y referencias a CSV y figuras corresponden a la revisión Git `082fdf1767e1e9121b7543dfb41622a5b09bc366`. Para la exposición y los valores vigentes, consulta el [cierre definitivo](cierre_final.md).
+
 **INFB8091 · Desempeño de Sistemas · UTEM · Segundo semestre de 2026**  
 **Equipo Kernel en Crisis**
 
