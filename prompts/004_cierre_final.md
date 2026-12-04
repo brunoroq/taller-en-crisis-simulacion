@@ -6,7 +6,7 @@ No rediseñar la arquitectura ni agregar funcionalidades fuera del alcance solic
 
 ## 1. Contexto
 
-El profesor enfatizó en clases la importancia de:
+Se quiere enfatizar la importancia de:
 
 - Caracterizar las entradas del sistema.
 - Justificar el uso de simulación.
